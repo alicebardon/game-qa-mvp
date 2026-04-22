@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>game-qa-mvp · boundary agent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500&display=swap');
+  :root {
+    --bg:#0a0c0f;--surface:#111318;--border:#1e2128;--border2:#2a2f3a;
+    --text:#e2e8f0;--muted:#4a5568;--dim:#2d3748;
+    --green:#22d3a0;--green-bg:#0a2e24;
+    --amber:#f59e0b;--amber-bg:#2a1f0a;
+    --red:#f87171;--red-bg:#2a0f0f;
+    --blue:#60a5fa;--blue-bg:#0a1a2e;
+    --purple:#a78bfa;
+    --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  .topbar{display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+  .topbar-logo{font-size:12px;font-weight:700;color:var(--green);letter-spacing:.08em;text-transform:uppercase}
+  .topbar-sep{color:var(--border2)}
+  .topbar-game{font-size:12px;color:var(--muted)}
+  .topbar-game span{color:var(--text)}
+  .topbar-spacer{flex:1}
+  .sdot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pdot 1.8s ease-in-out infinite}
+  @keyframes pdot{0%,100%{opacity:1}50%{opacity:.3}}
+  .slbl{font-size:11px;color:var(--green);letter-spacing:.06em}
+  .elps{font-size:11px;color:var(--muted)}
+  .main{display:grid;grid-template-columns:280px 1fr 320px;grid-template-rows:1fr 175px;gap:1px;background:var(--border);flex:1;overflow:hidden}
+  .pane{background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+  .ph{padding:8px 14px;border-bottom:1px solid var(--border);font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-weight:500;display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .ph .cnt{margin-left:auto;background:var(--border2);padding:1px 6px;border-radius:99px;font-size:10px;color:var(--text)}
+  .ph .cnt.r{background:var(--red-bg);color:var(--red)}
+  .pb{flex:1;overflow-y:auto;padding:10px 14px}
+  .pb::-webkit-scrollbar{width:3px}
+  .pb::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+  .sts{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+  .sr{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+  .sk{color:var(--muted)}.sv{font-weight:500;color:var(--text);font-family:var(--mono)}
+  .sv.g{color:var(--green)}.sv.a{color:var(--amber)}.sv.r{color:var(--red)}
+  .pbar{height:3px;background:var(--border2);border-radius:2px;overflow:hidden;margin-top:2px}
+  .pfill{height:100%;background:var(--green);border-radius:2px;transition:width .4s ease}
+  .tl{font-size:11.5px;line-height:1.7;display:flex;gap:8px;opacity:0;animation:fi .2s ease forwards}
+  @keyframes fi{to{opacity:1}}
+  .tt{color:var(--muted);flex-shrink:0;width:56px}
+  .tg{flex-shrink:0;width:64px;text-align:center;border-radius:3px;padding:0 4px;font-size:10px;font-weight:700;letter-spacing:.04em}
+  .ti{background:var(--blue-bg);color:var(--blue)}
+  .tok{background:var(--green-bg);color:var(--green)}
+  .tw{background:var(--amber-bg);color:var(--amber)}
+  .tbug{background:var(--red-bg);color:var(--red)}
+  .tp{background:var(--border2);color:var(--muted)}
+  .tm{color:var(--text);flex:1}
+  .tm .co{color:var(--purple);font-family:var(--mono)}
+  .tm .hi{color:var(--amber)}
+  .tm .bn{color:var(--red);font-weight:500}
+  .bc{background:var(--surface);border:1px solid var(--border2);border-radius:6px;padding:10px 12px;margin-bottom:8px;opacity:0;animation:si .3s ease forwards}
+  @keyframes si{from{transform:translateY(6px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .bc:hover{border-color:var(--red)}
+  .bct{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .bid{font-size:10px;color:var(--muted);font-family:var(--mono)}
+  .btp{font-size:10px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:3px;text-transform:uppercase}
+  .clip{background:var(--red-bg);color:var(--red)}
+  .stuck{background:var(--amber-bg);color:var(--amber)}
+  .oob{background:var(--blue-bg);color:var(--blue)}
+  .btl{font-size:12px;font-weight:500;color:var(--text);margin-bottom:4px}
+  .bm{font-size:10px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+  .bm .v{color:var(--text);font-family:var(--mono)}
+  .brp{margin-top:6px;padding:6px 8px;background:var(--bg);border-radius:4px;font-size:10px;color:var(--muted);line-height:1.6}
+  .bpane{grid-column:1 / -1;background:var(--bg);display:flex;flex-direction:column;border-top:1px solid var(--border);overflow:hidden}
+  .tabrow{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+  .tab{padding:6px 16px;font-size:11px;color:var(--muted);border-right:1px solid var(--border);cursor:pointer;font-family:var(--mono);transition:color .15s}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--text);background:var(--surface);border-bottom:2px solid var(--green)}
+  .cb{padding:10px 16px;font-size:11.5px;line-height:1.7;overflow-y:auto;flex:1;color:var(--muted)}
+  .cb::-webkit-scrollbar{width:3px}
+  .cb::-webkit-scrollbar-thumb{background:var(--border2)}
+  .ct{display:none}.ct.active{display:block}
+  .kw{color:#f472b6}.fn{color:var(--blue)}.str{color:var(--green)}.cm{color:#374151}.num{color:var(--purple)}.va{color:var(--amber)}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-logo">QA·AGENT</div>
+  <div class="topbar-sep">·</div>
+  <div class="topbar-game">target: <span>DemoArena_v0.9.2.exe</span></div>
+  <div class="topbar-sep">·</div>
+  <div class="topbar-game">agent: <span>boundary-walker</span></div>
+  <div class="topbar-spacer"></div>
+  <div class="sdot"></div>
+  <div class="slbl" id="slbl">RUNNING</div>
+  <div class="topbar-sep">·</div>
+  <div class="elps" id="elps">00:00:00</div>
+</div>
+
+<div class="main">
+  <div class="pane" style="grid-row:1">
+    <div class="ph">minimap · coverage</div>
+    <div class="pb">
+      <div style="position:relative;width:240px;height:220px;margin:0 auto">
+        <canvas id="mc" width="240" height="220" style="display:block"></canvas>
+        <div id="pf" style="position:absolute;top:0;left:0;width:240px;height:220px;pointer-events:none"></div>
+      </div>
+      <div class="sts">
+        <div class="sr"><span class="sk">coverage</span><span class="sv g" id="cp">0%</span></div>
+        <div class="pbar"><div class="pfill" id="cb2" style="width:0%"></div></div>
+        <div class="sr" style="margin-top:6px"><span class="sk">position</span><span class="sv" id="ap">—</span></div>
+        <div class="sr"><span class="sk">velocity</span><span class="sv" id="av">—</span></div>
+        <div class="sr"><span class="sk">state</span><span class="sv g" id="as">exploring</span></div>
+        <div class="sr"><span class="sk">probes fired</span><span class="sv" id="pf2">0</span></div>
+        <div class="sr"><span class="sk">checkpoints</span><span class="sv" id="cc">0</span></div>
+        <div class="sr"><span class="sk">bugs found</span><span class="sv r" id="bt">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane" style="grid-row:1">
+    <div class="ph">agent log · live</div>
+    <div class="pb" id="term"></div>
+  </div>
+
+  <div class="pane" style="grid-row:1">
+    <div class="ph">bug report<span class="cnt r" id="bct2" style="margin-left:auto">0</span></div>
+    <div class="pb" id="bugs"></div>
+  </div>
+
+  <div class="bpane">
+    <div class="tabrow">
+      <div class="tab active" onclick="sw('agent')">agent.py</div>
+      <div class="tab" onclick="sw('detect')">detect.py</div>
+      <div class="tab" onclick="sw('report')">report.py</div>
+      <div class="tab" onclick="sw('hook')">unity_hook.cs</div>
+    </div>
+    <div class="cb">
+      <div class="ct active" id="t-agent">
+<span class="cm"># agent.py — wall-follower + boundary prober</span><br>
+<span class="kw">from</span> <span class="va">detect</span> <span class="kw">import</span> <span class="fn">read_telemetry</span>, <span class="fn">is_floor_clip</span>, <span class="fn">is_stuck</span>, <span class="fn">is_oob</span><br>
+<span class="kw">from</span> <span class="va">report</span> <span class="kw">import</span> <span class="fn">file_bug</span><br>
+<span class="va">PROBE_ANGLES</span> = [<span class="num">0</span>,<span class="num">15</span>,<span class="num">-15</span>,<span class="num">30</span>,<span class="num">-30</span>,<span class="num">45</span>,<span class="num">-45</span>,<span class="num">90</span>]<br><br>
+<span class="kw">class</span> <span class="fn">BoundaryAgent</span>:<br>
+&nbsp;&nbsp;<span class="kw">def</span> <span class="fn">run</span>(<span class="va">self</span>):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">while</span> <span class="kw">True</span>:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="va">t</span> = <span class="fn">read_telemetry</span>()&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># agent current position x,y,z,vel,floor_y</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="va">self</span>.<span class="fn">_mark_visited</span>(<span class="va">t</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="va">self</span>.<span class="fn">_save_checkpoint</span>(<span class="va">t</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="cm"># detectors run ON the agent's current coordinates</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span>   <span class="fn">is_floor_clip</span>(<span class="va">t</span>): <span class="fn">file_bug</span>(<span class="str">"FLOOR_CLIP"</span>,<span class="va">t</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">elif</span> <span class="fn">is_stuck</span>(<span class="va">t</span>):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">file_bug</span>(<span class="str">"SOFT_LOCK"</span>,<span class="va">t</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">elif</span> <span class="fn">is_oob</span>(<span class="va">t</span>):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">file_bug</span>(<span class="str">"OOB"</span>,<span class="va">t</span>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">else</span>: <span class="va">self</span>.<span class="fn">_move_to_frontier</span>(<span class="va">t</span>)
+      </div>
+      <div class="ct" id="t-detect">
+<span class="cm"># detect.py — checks run at agent position every frame</span><br>
+<span class="va">_vel_buf</span>=[];  <span class="va">_floor_y</span>=<span class="kw">None</span><br><br>
+<span class="kw">def</span> <span class="fn">is_floor_clip</span>(<span class="va">t</span>):<br>
+&nbsp;&nbsp;<span class="kw">global</span> <span class="va">_floor_y</span><br>
+&nbsp;&nbsp;<span class="kw">if</span> <span class="va">t</span>[<span class="str">"vel"</span>]&gt;<span class="num">0.05</span>: <span class="va">_floor_y</span>=<span class="va">t</span>[<span class="str">"floor_y"</span>]<br>
+&nbsp;&nbsp;<span class="kw">return</span> <span class="va">_floor_y</span> <span class="kw">and</span> (<span class="va">t</span>[<span class="str">"y"</span>]&lt;<span class="va">_floor_y</span>-<span class="num">0.2</span>)<br><br>
+<span class="kw">def</span> <span class="fn">is_stuck</span>(<span class="va">t</span>):<br>
+&nbsp;&nbsp;<span class="va">_vel_buf</span>.<span class="fn">append</span>((<span class="va">time</span>.<span class="fn">time</span>(),<span class="va">t</span>[<span class="str">"vel"</span>]))<br>
+&nbsp;&nbsp;<span class="va">_vel_buf</span>[::]=[ <span class="va">v</span> <span class="kw">for</span> <span class="va">v</span> <span class="kw">in</span> <span class="va">_vel_buf</span> <span class="kw">if</span> <span class="va">time</span>.<span class="fn">time</span>()-<span class="va">v</span>[<span class="num">0</span>]&lt;<span class="num">3.5</span>]<br>
+&nbsp;&nbsp;<span class="kw">return</span> <span class="fn">len</span>(<span class="va">_vel_buf</span>)&gt;<span class="num">20</span> <span class="kw">and</span> <span class="fn">all</span>(<span class="va">v</span>[<span class="num">1</span>]&lt;<span class="num">0.1</span> <span class="kw">for</span> <span class="va">v</span> <span class="kw">in</span> <span class="va">_vel_buf</span>)<br><br>
+<span class="kw">def</span> <span class="fn">is_oob</span>(<span class="va">t</span>,<span class="va">xn</span>=<span class="num">-500</span>,<span class="va">xx</span>=<span class="num">500</span>,<span class="va">zn</span>=<span class="num">-500</span>,<span class="va">zx</span>=<span class="num">500</span>):<br>
+&nbsp;&nbsp;<span class="kw">return</span> <span class="kw">not</span>(<span class="va">xn</span>&lt;<span class="va">t</span>[<span class="str">"x"</span>]&lt;<span class="va">xx</span> <span class="kw">and</span> <span class="va">zn</span>&lt;<span class="va">t</span>[<span class="str">"z"</span>]&lt;<span class="va">zx</span>)
+      </div>
+      <div class="ct" id="t-report">
+<span class="cm"># report.py — screenshot taken at detection position, described by Claude</span><br>
+<span class="kw">import</span> <span class="va">mss</span>, <span class="va">csv</span>, <span class="va">anthropic</span>, <span class="va">base64</span><br>
+<span class="va">client</span>=<span class="va">anthropic</span>.<span class="fn">Anthropic</span>()<br><br>
+<span class="kw">def</span> <span class="fn">file_bug</span>(<span class="va">bug_type</span>, <span class="va">t</span>):<br>
+&nbsp;&nbsp;<span class="cm"># t.x / t.z = agent coords at exact detection moment</span><br>
+&nbsp;&nbsp;<span class="va">img</span>=<span class="fn">_screenshot</span>()<br>
+&nbsp;&nbsp;<span class="va">desc</span>=<span class="fn">_describe</span>(<span class="va">img</span>,<span class="va">bug_type</span>,<span class="va">t</span>)<br>
+&nbsp;&nbsp;<span class="fn">_write_csv</span>(<span class="va">bug_type</span>,<span class="va">t</span>,<span class="va">desc</span>)<br><br>
+<span class="kw">def</span> <span class="fn">_describe</span>(<span class="va">img</span>,<span class="va">bt</span>,<span class="va">t</span>):<br>
+&nbsp;&nbsp;<span class="va">b64</span>=<span class="va">base64</span>.<span class="fn">b64encode</span>(<span class="fn">open</span>(<span class="va">img</span>,<span class="str">"rb"</span>).<span class="fn">read</span>()).<span class="fn">decode</span>()<br>
+&nbsp;&nbsp;<span class="kw">return</span> <span class="va">client</span>.<span class="va">messages</span>.<span class="fn">create</span>(<span class="va">model</span>=<span class="str">"claude-opus-4-6"</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="va">messages</span>=[{<span class="str">"role"</span>:<span class="str">"user"</span>,<span class="str">"content"</span>:[<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{<span class="str">"type"</span>:<span class="str">"image"</span>,<span class="str">"source"</span>:{<span class="str">"type"</span>:<span class="str">"base64"</span>,<span class="str">"media_type"</span>:<span class="str">"image/png"</span>,<span class="str">"data"</span>:<span class="va">b64</span>}},<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{<span class="str">"type"</span>:<span class="str">"text"</span>,<span class="str">"text"</span>:<span class="str">f"Bug {bt} at {t}. 2-sentence QA description."</span>}]}]).<span class="va">content</span>[<span class="num">0</span>].<span class="va">text</span>
+      </div>
+      <div class="ct" id="t-hook">
+<span class="cm">// unity_hook.cs — broadcasts position + velocity over UDP at 30 Hz</span><br>
+<span class="kw">using</span> <span class="va">UnityEngine</span>; <span class="kw">using</span> <span class="va">System.Net.Sockets</span>; <span class="kw">using</span> <span class="va">System.Text</span>;<br>
+<span class="kw">public class</span> <span class="fn">TelemetryBroadcaster</span>:<span class="fn">MonoBehaviour</span>{<br>
+&nbsp;&nbsp;<span class="kw">private</span> <span class="fn">UdpClient</span> <span class="va">_u</span>; <span class="kw">private float</span> <span class="va">_fy</span>;<br>
+&nbsp;&nbsp;<span class="kw">private</span> <span class="fn">CharacterController</span> <span class="va">_c</span>;<br>
+&nbsp;&nbsp;<span class="kw">void</span> <span class="fn">Start</span>(){<span class="va">_u</span>=<span class="kw">new</span> <span class="fn">UdpClient</span>();<span class="va">_c</span>=<span class="fn">GetComponent</span>&lt;<span class="fn">CharacterController</span>&gt;();<span class="fn">InvokeRepeating</span>(<span class="str">"Send"</span>,<span class="num">0</span>,<span class="num">1f</span>/<span class="num">30f</span>);}<br>
+&nbsp;&nbsp;<span class="kw">void</span> <span class="fn">Send</span>(){<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">var</span> <span class="va">p</span>=<span class="va">transform</span>.<span class="va">position</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span>(<span class="va">_c</span>.<span class="va">isGrounded</span>)<span class="va">_fy</span>=<span class="va">p</span>.<span class="va">y</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">var</span> <span class="va">j</span>=<span class="str">$"{{\"x\":{p.x:F2},\"y\":{p.y:F2},\"z\":{p.z:F2},\"vel\":{_c.velocity.magnitude:F2},\"floor_y\":{_fy:F2}}}"</span>;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">var</span> <span class="va">b</span>=<span class="va">Encoding</span>.<span class="va">UTF8</span>.<span class="fn">GetBytes</span>(<span class="va">j</span>);<span class="va">_u</span>.<span class="fn">Send</span>(<span class="va">b</span>,<span class="va">b</span>.<span class="va">Length</span>,<span class="str">"127.0.0.1"</span>,<span class="num">9876</span>);<br>
+&nbsp;&nbsp;}}<br>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const W=240,H=220,cv=document.getElementById('mc'),ctx=cv.getContext('2d');
+const rooms=[
+  {x:.22,y:.22,w:.16,h:.21},{x:.42,y:.22,w:.16,h:.21},{x:.62,y:.22,w:.16,h:.21},
+  {x:.22,y:.57,w:.16,h:.21},{x:.42,y:.57,w:.16,h:.21},{x:.62,y:.57,w:.16,h:.21},
+  {x:.32,y:.43,w:.36,h:.14}
+];
+const walls=[
+  [.2,.2,.8,.2],[.8,.2,.8,.8],[.8,.8,.2,.8],[.2,.8,.2,.2],
+  [.4,.2,.4,.42],[.4,.55,.4,.8],[.6,.2,.6,.42],[.6,.55,.6,.8],
+  [.32,.43,.68,.43],[.32,.57,.68,.57]
+];
+
+// Probe targets: agent walks TO each one, then checks for bugs there
+const targets=[
+  {nx:.38,nz:.27,bug:null,  angle:0},
+  {nx:.26,nz:.43,bug:null,  angle:15},
+  {nx:.26,nz:.57,bug:'clip',angle:45},
+  {nx:.44,nz:.50,bug:null,  angle:0},
+  {nx:.68,nz:.43,bug:null,  angle:30},
+  {nx:.68,nz:.57,bug:'stuck',angle:0},
+  {nx:.62,nz:.73,bug:null,  angle:15},
+  {nx:.22,nz:.73,bug:null,  angle:0},
+  {nx:.78,nz:.50,bug:'oob', angle:30},
+  {nx:.55,nz:.22,bug:null,  angle:45},
+  {nx:.38,nz:.43,bug:'clip',angle:30}
+];
+
+let ax=.50,az=.50,trail=[],bugMarkers=[],checkpts=[];
+let tIdx=0,phase='boot',pTimer=0;
+let probes=0,cps=0,bugs=0,cov=0,bugId=1,logT=0;
+let simOn=false,sw2=Date.now();
+
+// elapsed
+setInterval(()=>{
+  const s=Math.floor((Date.now()-sw2)/1000);
+  document.getElementById('elps').textContent=
+    String(Math.floor(s/3600)).padStart(2,'0')+':'+
+    String(Math.floor((s%3600)/60)).padStart(2,'0')+':'+
+    String(s%60).padStart(2,'0');
+},1000);
+
+function ts(){
+  logT+=Math.floor(Math.random()*2)+1;
+  return String(Math.floor(logT/60)).padStart(2,'0')+':'+String(logT%60).padStart(2,'0');
+}
+function log(type,msg){
+  const cls={info:'ti',ok:'tok',warn:'tw',bug:'tbug',probe:'tp'}[type]||'ti';
+  const lbl={info:'INFO',ok:'OK',warn:'WARN',bug:'BUG',probe:'PROBE'}[type]||'';
+  const d=document.createElement('div');
+  d.className='tl';
+  d.innerHTML=`<span class="tt">${ts()}</span><span class="tg ${cls}">${lbl}</span><span class="tm">${msg}</span>`;
+  const t=document.getElementById('term');
+  t.appendChild(d);t.scrollTop=t.scrollHeight;
+}
+function coord(x,z){
+  return `<span class="co">(${((x-.5)*200).toFixed(1)}, ${((z-.5)*200).toFixed(1)})</span>`;
+}
+function hi(s){return`<span class="hi">${s}</span>`}
+function bn(s){return`<span class="bn">${s}</span>`}
+
+function flash(nx,nz){
+  const f=document.getElementById('pf'),r=20;
+  const d=document.createElement('div');
+  d.style.cssText=`position:absolute;left:${nx*W-r}px;top:${nz*H-r}px;width:${r*2}px;height:${r*2}px;border-radius:50%;border:1.5px solid var(--amber);animation:pe .6s ease-out forwards;pointer-events:none`;
+  f.appendChild(d);setTimeout(()=>d.remove(),700);
+}
+const sty=document.createElement('style');
+sty.textContent='@keyframes pe{from{opacity:.9;transform:scale(.2)}to{opacity:0;transform:scale(1)}}';
+document.head.appendChild(sty);
+
+function addCard(type,nx,nz,angle){
+  const wx=((nx-.5)*200).toFixed(1),wz=((nz-.5)*200).toFixed(1);
+  const id=`BUG-${String(bugId++).padStart(4,'0')}`;
+  const cm={clip:'clip',stuck:'stuck',oob:'oob'};
+  const lm={clip:'FLOOR_CLIP',stuck:'SOFT_LOCK',oob:'OOB'};
+  const tm={clip:'Player falls through floor at boundary edge',stuck:'Character trapped — no valid return path',oob:'Position exits level AABB bounds'};
+  const rm={
+    clip:`Walk toward wall at ${angle}° — y drops 0.${3+Math.floor(Math.random()*3)}m below floor_y`,
+    stuck:`Velocity &lt;0.1 m/s for ${(3+Math.random()*2).toFixed(1)}s — one-way entry geometry`,
+    oob:`Probe at ${angle}° pushes character past x_max=500`
+  };
+  // generate screenshot canvas at agent position
+  const sc=document.createElement('canvas');
+  sc.width=260;sc.height=72;
+  const sx=sc.getContext('2d');
+  // dark game-world bg
+  sx.fillStyle='#0d1117';sx.fillRect(0,0,260,72);
+  // floor plane
+  sx.fillStyle='#1a1f2e';sx.fillRect(0,44,260,28);
+  sx.strokeStyle='#2a3040';sx.lineWidth=.5;
+  for(let i=0;i<260;i+=18){sx.beginPath();sx.moveTo(i,44);sx.lineTo(i+8,72);sx.stroke();}
+  // wall geometry
+  sx.fillStyle='#252a3a';sx.fillRect(0,0,260,44);
+  // wall seam lines
+  sx.strokeStyle='#1e2330';sx.lineWidth=1;
+  sx.beginPath();sx.moveTo(0,44);sx.lineTo(260,44);sx.stroke();
+  // ambient room detail — doorframe or corner based on type
+  if(type==='clip'){
+    // doorway frame
+    sx.fillStyle='#1e2230';sx.fillRect(100,10,60,34);
+    sx.strokeStyle='#3a4060';sx.lineWidth=1.5;
+    sx.strokeRect(100,10,60,34);
+    // gap crack highlight
+    sx.strokeStyle='#f87171';sx.lineWidth=1.2;sx.setLineDash([2,2]);
+    sx.beginPath();sx.moveTo(128,42);sx.lineTo(132,56);sx.stroke();sx.setLineDash([]);
+    sx.fillStyle='rgba(248,113,113,.15)';sx.fillRect(115,40,30,12);
+  } else if(type==='stuck'){
+    // alcove walls
+    sx.fillStyle='#1c2030';sx.fillRect(60,8,140,36);
+    sx.strokeStyle='#3a4060';sx.lineWidth=1;sx.strokeRect(60,8,140,36);
+    sx.fillStyle='#252a3a';sx.fillRect(170,8,30,36);
+    sx.strokeStyle='#f59e0b';sx.lineWidth=1;sx.setLineDash([3,2]);
+    sx.beginPath();sx.moveTo(170,8);sx.lineTo(170,44);sx.stroke();sx.setLineDash([]);
+    sx.fillStyle='rgba(245,158,11,.12)';sx.fillRect(60,8,110,36);
+  } else {
+    // OOB — wall edge, sky beyond
+    sx.fillStyle='#0a0e18';sx.fillRect(180,0,80,44);
+    sx.strokeStyle='#f87171';sx.lineWidth=1.5;
+    sx.beginPath();sx.moveTo(180,0);sx.lineTo(180,44);sx.stroke();
+    sx.fillStyle='rgba(96,165,250,.08)';sx.fillRect(182,0,78,44);
+    sx.fillStyle='#0a0e18';
+    for(let i=0;i<5;i++){sx.fillRect(188+i*12,8+i*4,8,4);}
+  }
+  // character silhouette (simple capsule shape at center)
+  sx.fillStyle='#22d3a0';
+  sx.beginPath();sx.ellipse(50,38,5,8,0,0,Math.PI*2);sx.fill();
+  sx.fillStyle='rgba(34,211,160,.3)';
+  sx.beginPath();sx.ellipse(50,46,8,3,0,0,Math.PI*2);sx.fill();
+  // bug indicator overlay
+  const bugCol={clip:'#f87171',stuck:'#f59e0b',oob:'#60a5fa'}[type];
+  sx.strokeStyle=bugCol;sx.lineWidth=1;
+  sx.strokeRect(1,1,258,70);
+  // filename + coords watermark
+  sx.fillStyle='rgba(0,0,0,.55)';sx.fillRect(0,57,260,15);
+  sx.fillStyle='#4a5568';sx.font='9px monospace';
+  sx.fillText(`${id.toLowerCase()}.png  pos(${wx},${wz})  t=${new Date().toISOString().slice(11,19)}`,4,68);
+  const imgSrc=sc.toDataURL();
+
+  const c=document.createElement('div');
+  c.className='bc';
+  c.innerHTML=`<div class="bct"><span class="bid">${id}</span><span class="btp ${cm[type]}">${lm[type]}</span></div><div class="btl">${tm[type]}</div><div class="bm"><span>pos <span class="v">${wx}, ${wz}</span></span><span>angle <span class="v">${angle}°</span></span><span>repro <span class="v">3/3</span></span></div><div class="brp">${rm[type]}</div><img src="${imgSrc}" style="width:100%;border-radius:4px;margin-top:6px;border:1px solid ${bugCol}22;display:block">`;
+  const be=document.getElementById('bugs');
+  be.prepend(c);
+  bugs++;
+  document.getElementById('bct2').textContent=bugs;
+  document.getElementById('bt').textContent=bugs;
+}
+
+function updStats(){
+  const wx=((ax-.5)*200).toFixed(1),wz=((az-.5)*200).toFixed(1);
+  document.getElementById('ap').textContent=`${wx}, ${wz}`;
+  document.getElementById('av').textContent=phase==='probe'||phase==='bug'?'0.0 m/s':`${(1.8+Math.random()*2).toFixed(1)} m/s`;
+  document.getElementById('pf2').textContent=probes;
+  document.getElementById('cc').textContent=cps;
+  document.getElementById('cp').textContent=cov+'%';
+  document.getElementById('cb2').style.width=cov+'%';
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0d0f14';ctx.fillRect(0,0,W,H);
+  rooms.forEach(r=>{
+    ctx.fillStyle='rgba(29,158,117,.12)';ctx.fillRect(r.x*W,r.y*H,r.w*W,r.h*H);
+    ctx.strokeStyle='rgba(15,110,86,.35)';ctx.lineWidth=.5;ctx.strokeRect(r.x*W,r.y*H,r.w*W,r.h*H);
+  });
+  trail.forEach(([x,z,a])=>{ctx.fillStyle=`rgba(29,158,117,${a})`;ctx.fillRect(x*W-2,z*H-2,4,4);});
+  checkpts.forEach(([x,z])=>{
+    ctx.strokeStyle='rgba(96,165,250,.6)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(x*W,z*H,5,0,Math.PI*2);ctx.stroke();
+  });
+  // show next target as dim ring
+  if(tIdx<targets.length){
+    const t=targets[tIdx];
+    ctx.strokeStyle='rgba(245,158,11,.25)';ctx.lineWidth=.8;ctx.setLineDash([2,3]);
+    ctx.beginPath();ctx.arc(t.nx*W,t.nz*H,8,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  }
+  walls.forEach(([x1,y1,x2,y2])=>{
+    ctx.strokeStyle='rgba(42,42,78,.95)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(x1*W,y1*H);ctx.lineTo(x2*W,y2*H);ctx.stroke();
+  });
+  // bug markers — pinned to where agent was when bug fired
+  bugMarkers.forEach(b=>{
+    const col={clip:'#f87171',stuck:'#f59e0b',oob:'#60a5fa'}[b.type];
+    ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(b.nx*W,b.nz*H,7,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(b.nx*W,b.nz*H,3.5,0,Math.PI*2);ctx.fill();
+  });
+  // agent
+  ctx.shadowColor='#22d3a0';ctx.shadowBlur=10;
+  ctx.fillStyle='#22d3a0';ctx.beginPath();ctx.arc(ax*W,az*H,5.5,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+// boot sequence
+const bootSeq=[
+  [300, ()=>log('info',`Attaching to <span class="hi">DemoArena_v0.9.2.exe</span> (PID 48291)`)],
+  [900, ()=>log('ok',`Telemetry socket bound → port <span class="hi">9876</span>`)],
+  [1500,()=>log('info',`Level AABB: <span class="co">(−500,500,−500,500)</span>`)],
+  [2200,()=>log('info',`Navmesh loaded — <span class="hi">247</span> boundary edges queued`)],
+  [2900,()=>log('ok',`Agent spawned at ${coord(.5,.5)} — starting exploration`)],
+  [3200,()=>{ simOn=true; phase='move'; }]
+];
+bootSeq.forEach(([ms,fn])=>setTimeout(fn,ms));
+
+const SPEED=0.003;
+
+function tick(){
+  requestAnimationFrame(tick);
+  draw();
+  if(!simOn||tIdx>=targets.length)return;
+  const tgt=targets[tIdx];
+
+  if(phase==='move'){
+    const dx=tgt.nx-ax,dz=tgt.nz-az,dist=Math.sqrt(dx*dx+dz*dz);
+    if(dist<0.014){
+      ax=tgt.nx;az=tgt.nz;
+      phase='probe';pTimer=0;
+      checkpts.push([ax,az]);cps++;
+      cov=Math.min(99,cov+Math.floor(Math.random()*5)+5);
+      log('ok',`Checkpoint saved at ${coord(ax,az)}`);
+    } else {
+      ax+=(dx/dist)*SPEED;az+=(dz/dist)*SPEED;
+    }
+    trail.push([ax,az,.22+Math.random()*.12]);
+    if(trail.length>1400)trail.shift();
+
+  } else if(phase==='probe'){
+    pTimer++;
+    if(pTimer===1){
+      flash(ax,az);probes++;
+      const det=tgt.bug?`${bn({clip:'CLIP',stuck:'STUCK',oob:'OOB'}[tgt.bug]+' DETECTED')}`:hi('blocked');
+      log('probe',`Edge at ${coord(ax,az)} — angle ${hi(tgt.angle+'°')} — ${det}`);
+    }
+    if(pTimer>40){ phase=tgt.bug?'bug':'done'; pTimer=0; }
+
+  } else if(phase==='bug'){
+    pTimer++;
+    if(pTimer===1){
+      // BUG MARKER PLACED AT AGENT'S EXACT CURRENT POSITION
+      bugMarkers.push({type:tgt.bug,nx:ax,nz:az});
+      const lbl={clip:'FLOOR_CLIP',stuck:'SOFT_LOCK',oob:'OOB'}[tgt.bug];
+      log('bug',`${bn(lbl)} confirmed at ${coord(ax,az)}`);
+      addCard(tgt.bug,ax,az,tgt.angle);
+      if(tgt.bug==='stuck'){
+        document.getElementById('as').textContent='STUCK';
+        document.getElementById('as').style.color='var(--amber)';
+      }
+    }
+    if(pTimer===20) log('info',`Screenshot + Claude vision → <span class="hi">qa_output/BUG-${String(bugId-1).padStart(4,'0')}.png</span>`);
+    if(pTimer>60){
+      document.getElementById('as').textContent='exploring';
+      document.getElementById('as').style.color='var(--green)';
+      log('info',`Restoring checkpoint — continuing exploration`);
+      phase='done';
+    }
+
+  } else if(phase==='done'){
+    tIdx++;phase='move';
+  }
+  updStats();
+}
+tick();
+
+function sw(n){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.ct').forEach(t=>t.classList.remove('active'));
+  document.querySelector(`[onclick="sw('${n}')"]`).classList.add('active');
+  document.getElementById('t-'+n).classList.add('active');
+}
+</script>
+</body>
+</html>

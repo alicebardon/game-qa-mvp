@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QA Bug Report — Captured Evidence</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@400;500&display=swap');
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --border: #1e2128;
+    --border2: #2a2f3a;
+    --text: #e2e8f0;
+    --muted: #4a5568;
+    --green: #22d3a0;
+    --red: #f87171;
+    --red-bg: #2a0f0f;
+    --amber: #f59e0b;
+    --amber-bg: #2a1f0a;
+    --blue: #60a5fa;
+    --blue-bg: #0a1a2e;
+    --purple: #a78bfa;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    font-family: var(--sans);
+    padding: 28px 24px;
+    min-height: 100vh;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: .1em;
+  }
+  .sep { color: var(--border2); font-size: 14px; }
+  .header-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .header-title span { color: var(--text); }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 1px;
+  }
+  .tab-btn {
+    padding: 7px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    transition: color .15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--text); border-color: var(--border2); background: #0d0f14; }
+  .tab-btn .dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: #0d0f14;
+    border: 1px solid var(--border2);
+    border-radius: 0 8px 8px 8px;
+    overflow: hidden;
+  }
+
+  /* ── SCREENSHOT VIEWPORT ── */
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    overflow: hidden;
+    background: #060810;
+  }
+  canvas#game-view {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hud-overlay {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none;
+  }
+  .bug-badge {
+    position: absolute;
+    top: 12px; left: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(42,15,15,.85);
+    border: 1px solid var(--red);
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--red);
+    letter-spacing: .06em;
+  }
+  .bug-badge .pulse {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--red);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.2} }
+  .file-label {
+    position: absolute;
+    bottom: 8px; left: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .timestamp {
+    position: absolute;
+    bottom: 8px; right: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ── META GRID ── */
+  .meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-top: 1px solid var(--border);
+  }
+  .meta-cell {
+    background: #0d0f14;
+    padding: 12px 16px;
+  }
+  .meta-key {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .meta-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .meta-val.coord  { color: var(--purple); }
+  .meta-val.danger { color: var(--red); }
+  .meta-val.ok     { color: var(--green); }
+  .meta-val.info   { color: var(--blue); }
+  .meta-val.warn   { color: var(--amber); }
+
+  /* ── CLAUDE DESCRIPTION ── */
+  .desc-block {
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .desc-icon {
+    flex-shrink: 0;
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    background: #1a1530;
+    border: 1px solid #3a2f60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+  .desc-body {}
+  .desc-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--purple);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .desc-text {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* ── REPRO STEPS ── */
+  .repro-block {
+    border-top: 1px solid var(--border);
+    padding: 14px 16px;
+  }
+  .repro-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .repro-step {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text);
+    padding: 4px 0;
+    line-height: 1.5;
+  }
+  .repro-n {
+    font-family: var(--mono);
+    color: var(--muted);
+    flex-shrink: 0;
+    width: 16px;
+  }
+
+  /* ── TAB PANELS ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">QA·AGENT</div>
+  <div class="sep">·</div>
+  <div class="header-title">captured evidence · <span>BUG-0001 · FLOOR_CLIP</span></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('clip',this)">
+    <span class="dot" style="background:var(--red)"></span>BUG-0001 · floor clip
+  </button>
+  <button class="tab-btn" onclick="showTab('stuck',this)">
+    <span class="dot" style="background:var(--amber)"></span>BUG-0002 · soft lock
+  </button>
+  <button class="tab-btn" onclick="showTab('oob',this)">
+    <span class="dot" style="background:var(--blue)"></span>BUG-0003 · out of bounds
+  </button>
+</div>
+
+<div class="card">
+
+  <!-- ── CLIP PANEL ── -->
+  <div class="panel active" id="panel-clip">
+    <div class="viewport" style="background:#08090f;display:flex;align-items:center;justify-content:center;padding:0">
+      <svg width="100%" height="260" viewBox="0 0 800 260" xmlns="http://www.w3.org/2000/svg" style="display:block">
+
+        <!-- FLOOR SLAB -->
+        <rect x="0" y="80" width="800" height="32" fill="#141c2e" stroke="#1e2a42" stroke-width="1"/>
+        <!-- floor label -->
+        <rect x="10" y="84" width="140" height="18" rx="3" fill="#0a0d14" stroke="#1e2a42" stroke-width="0.8"/>
+        <text x="80" y="97" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#4a5568">floor geometry</text>
+        <!-- floor texture lines -->
+        <line x1="0" y1="90" x2="800" y2="90" stroke="#1a2438" stroke-width="0.5"/>
+        <line x1="0" y1="100" x2="800" y2="100" stroke="#1a2438" stroke-width="0.5"/>
+
+        <!-- GAP in the floor — the crack -->
+        <rect x="370" y="78" width="60" height="36" fill="#08090f"/>
+        <line x1="370" y1="78" x2="370" y2="114" stroke="#f87171" stroke-width="1.5"/>
+        <line x1="430" y1="78" x2="430" y2="114" stroke="#f87171" stroke-width="1.5"/>
+        <!-- gap label -->
+        <line x1="400" y1="80" x2="400" y2="48" stroke="#f87171" stroke-width="1" stroke-dasharray="3,3"/>
+        <circle cx="400" cy="96" r="3" fill="#f87171"/>
+        <rect x="312" y="30" width="176" height="18" rx="3" fill="#2a0f0f" stroke="#f87171" stroke-width="0.8"/>
+        <text x="400" y="43" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#f87171">gap in collision mesh</text>
+
+        <!-- ABOVE THE FLOOR: normal game world -->
+        <rect x="0" y="0" width="800" height="80" fill="#0c1018"/>
+        <text x="40" y="44" font-family="JetBrains Mono,monospace" font-size="11" fill="#22d3a0">▲ normal game world above floor</text>
+
+        <!-- PLAYER ABOVE (before) -->
+        <!-- player body - walking toward the gap -->
+        <rect x="290" y="52" width="14" height="24" rx="3" fill="#22d3a0" opacity="0.4"/>
+        <circle cx="297" cy="47" r="7" fill="#22d3a0" opacity="0.4"/>
+        <text x="297" y="30" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#22d3a0" opacity="0.5">before</text>
+        <!-- movement arrow -->
+        <line x1="312" y1="68" x2="365" y2="68" stroke="#22d3a0" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arr)" opacity="0.5"/>
+
+        <!-- BELOW THE FLOOR: void -->
+        <rect x="0" y="112" width="800" height="148" fill="#04050a"/>
+        <!-- void grid lines -->
+        <line x1="0" y1="140" x2="800" y2="140" stroke="#0e1018" stroke-width="1"/>
+        <line x1="0" y1="170" x2="800" y2="170" stroke="#0e1018" stroke-width="1"/>
+        <line x1="0" y1="200" x2="800" y2="200" stroke="#0e1018" stroke-width="1"/>
+        <line x1="0" y1="230" x2="800" y2="230" stroke="#0e1018" stroke-width="1"/>
+        <!-- void label -->
+        <text x="40" y="200" font-family="JetBrains Mono,monospace" font-size="11" fill="#1e2a3a">▼ void — nothing here, below the map</text>
+
+        <!-- PLAYER FALLING (after clip) -->
+        <rect x="390" y="148" width="14" height="24" rx="3" fill="#f87171"/>
+        <circle cx="397" cy="143" r="7" fill="#f87171"/>
+        <!-- fall arrow -->
+        <line x1="397" y1="114" x2="397" y2="138" stroke="#f87171" stroke-width="1.5" marker-end="url(#arr-red)"/>
+        <!-- player label -->
+        <rect x="420" y="140" width="148" height="18" rx="3" fill="#2a0f0f" stroke="#f87171" stroke-width="0.8"/>
+        <text x="494" y="153" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#f87171">player — now below floor</text>
+
+        <!-- Y measurement line -->
+        <line x1="600" y1="112" x2="600" y2="168" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2"/>
+        <line x1="594" y1="112" x2="606" y2="112" stroke="#f59e0b" stroke-width="1"/>
+        <line x1="594" y1="168" x2="606" y2="168" stroke="#f59e0b" stroke-width="1"/>
+        <rect x="612" y="130" width="150" height="18" rx="3" fill="#2a1f0a" stroke="#f59e0b" stroke-width="0.8"/>
+        <text x="687" y="143" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="#f59e0b">y drop = −0.41m (bug)</text>
+
+        <!-- THRESHOLD line (−0.20m) -->
+        <line x1="550" y1="136" x2="780" y2="136" stroke="#f59e0b" stroke-width="0.8" stroke-dasharray="5,3" opacity="0.5"/>
+        <text x="556" y="131" font-family="JetBrains Mono,monospace" font-size="9" fill="#f59e0b" opacity="0.7">threshold −0.20m</text>
+
+        <!-- arrow markers -->
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#22d3a0" stroke-width="1.5"/>
+          </marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#f87171" stroke-width="1.5"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="hud-overlay">
+        <div class="bug-badge"><div class="pulse"></div>FLOOR_CLIP DETECTED</div>
+        <div class="timestamp">2026-04-21 · 00:03:14 UTC</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div class="meta-cell">
+        <div class="meta-key">position at detection</div>
+        <div class="meta-val coord">x=−84.2 &nbsp;z=−91.3</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">y below floor plane</div>
+        <div class="meta-val danger">−0.41 m &nbsp;(threshold −0.20)</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">probe angle</div>
+        <div class="meta-val info">45° incidence</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">reproduced</div>
+        <div class="meta-val ok">3 / 3 attempts</div>
+      </div>
+    </div>
+    <div class="desc-block">
+      <div class="desc-icon">✦</div>
+      <div class="desc-body">
+        <div class="desc-label">Claude vision · auto-description</div>
+        <div class="desc-text">The player character has fallen below the level floor — the ceiling geometry is now visible above, indicating the character is underneath the map. This occurs at a doorway junction where the navmesh and physics collision mesh have a gap at 45° approach angle.</div>
+      </div>
+    </div>
+    <div class="repro-block">
+      <div class="repro-title">reproduction steps</div>
+      <div class="repro-step"><span class="repro-n">1.</span>Load Level 3, spawn at default position</div>
+      <div class="repro-step"><span class="repro-n">2.</span>Navigate to coordinates x=−84.2, z=−91.3 (north doorway junction)</div>
+      <div class="repro-step"><span class="repro-n">3.</span>Approach the doorway edge at 45° angle at walking speed</div>
+      <div class="repro-step"><span class="repro-n">4.</span>Observe: character y-coordinate drops to floor_y − 0.41m</div>
+    </div>
+  </div>
+
+  <!-- ── STUCK PANEL ── -->
+  <div class="panel" id="panel-stuck">
+    <div class="viewport">
+      <canvas id="cv-stuck" width="800" height="260"></canvas>
+      <div class="hud-overlay">
+        <div class="bug-badge" style="border-color:var(--amber);color:var(--amber);background:rgba(42,31,10,.85)"><div class="pulse" style="background:var(--amber)"></div>SOFT_LOCK DETECTED</div>
+        <div class="file-label">screenshot_bug-0002.png</div>
+        <div class="timestamp">2026-04-21 · 00:06:48 UTC</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div class="meta-cell">
+        <div class="meta-key">position at detection</div>
+        <div class="meta-val coord">x=+34.0 &nbsp;z=+57.2</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">velocity</div>
+        <div class="meta-val warn">&lt;0.1 m/s for 3.4 s</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">probe angle</div>
+        <div class="meta-val info">0° (straight entry)</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">reproduced</div>
+        <div class="meta-val ok">3 / 3 attempts</div>
+      </div>
+    </div>
+    <div class="desc-block">
+      <div class="desc-icon">✦</div>
+      <div class="desc-body">
+        <div class="desc-label">Claude vision · auto-description</div>
+        <div class="desc-text">The player is facing a wall inside a narrow alcove with no visible exit. The surrounding geometry creates a one-way entry — the agent walked in through a gap that is too narrow to reverse through, resulting in permanent entrapment with no path to respawn.</div>
+      </div>
+    </div>
+    <div class="repro-block">
+      <div class="repro-title">reproduction steps</div>
+      <div class="repro-step"><span class="repro-n">1.</span>Load Level 3, navigate to x=+34.0, z=+57.2 (east corridor alcove)</div>
+      <div class="repro-step"><span class="repro-n">2.</span>Walk straight into the alcove opening at normal speed</div>
+      <div class="repro-step"><span class="repro-n">3.</span>Attempt to reverse — character cannot exit through entry gap</div>
+      <div class="repro-step"><span class="repro-n">4.</span>Observe: velocity remains &lt;0.1 m/s — soft lock confirmed</div>
+    </div>
+  </div>
+
+  <!-- ── OOB PANEL ── -->
+  <div class="panel" id="panel-oob">
+    <div class="viewport">
+      <canvas id="cv-oob" width="800" height="260"></canvas>
+      <div class="hud-overlay">
+        <div class="bug-badge" style="border-color:var(--blue);color:var(--blue);background:rgba(10,26,46,.85)"><div class="pulse" style="background:var(--blue)"></div>OOB DETECTED</div>
+        <div class="file-label">screenshot_bug-0003.png</div>
+        <div class="timestamp">2026-04-21 · 00:09:22 UTC</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div class="meta-cell">
+        <div class="meta-key">position at detection</div>
+        <div class="meta-val coord">x=+502.1 &nbsp;z=+33.2</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">AABB violation</div>
+        <div class="meta-val danger">x_max exceeded by +2.1 m</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">probe angle</div>
+        <div class="meta-val info">30° incidence</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-key">reproduced</div>
+        <div class="meta-val ok">3 / 3 attempts</div>
+      </div>
+    </div>
+    <div class="desc-block">
+      <div class="desc-icon">✦</div>
+      <div class="desc-body">
+        <div class="desc-label">Claude vision · auto-description</div>
+        <div class="desc-text">The player has passed beyond the intended level boundary — unrendered geometry and a dark void are visible ahead. The east wall collision mesh has a gap at 30° approach, allowing the character to slide past the boundary into unloaded space.</div>
+      </div>
+    </div>
+    <div class="repro-block">
+      <div class="repro-title">reproduction steps</div>
+      <div class="repro-step"><span class="repro-n">1.</span>Load Level 3, navigate to east boundary wall (x ≈ +498)</div>
+      <div class="repro-step"><span class="repro-n">2.</span>Approach wall at 30° angle at walking speed</div>
+      <div class="repro-step"><span class="repro-n">3.</span>Character slides through collision mesh gap</div>
+      <div class="repro-step"><span class="repro-n">4.</span>Observe: x-coordinate exceeds AABB x_max=500 — OOB confirmed</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── render game-view screenshots on canvas ─────────────────────────────────
+
+
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath();}
+function annotate(ctx,text,lx,ly,tx,ty,col){
+  ctx.save();
+  ctx.setLineDash([3,3]);ctx.strokeStyle=col;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(tx,ty);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx,ly,3.5,0,Math.PI*2);ctx.fill();
+  ctx.font='500 10px monospace';
+  const tw=ctx.measureText(text).width;
+  const px=6,py=4,bx=tx-px,by=ty-10-py,bw=tw+px*2,bh=16+py*2;
+  ctx.fillStyle='rgba(8,10,15,0.9)';roundRect(ctx,bx,by,bw,bh,3);ctx.fill();
+  ctx.strokeStyle=col;ctx.lineWidth=0.8;roundRect(ctx,bx,by,bw,bh,3);ctx.stroke();
+  ctx.fillStyle=col;ctx.fillText(text,tx,ty);
+  ctx.restore();
+}
+
+function drawClip(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // ── THE SCENE ──────────────────────────────────────────────────────────────
+  // Normal game view interrupted: player was walking on a floor, hit a doorway
+  // seam at 45°, and slipped below the surface. We show:
+  //   TOP half   — the level floor stretching away (seen from BELOW — its underside)
+  //   BOTTOM half — open black void (below the map)
+  // This makes it unmistakable that the player is underneath the floor.
+
+  // Sky / void background
+  ctx.fillStyle = '#04060c'; ctx.fillRect(0,0,W,H);
+
+  // ── FLOOR SLAB — seen from below, takes up top 55% ──────────────────────
+  // Underside of the floor (concrete-ish, lit from above so slightly lighter
+  // near the seam where we fell through)
+  ctx.fillStyle = '#131a28'; ctx.fillRect(0, 0, W, H*0.56);
+
+  // Perspective grid on the underside (receding toward vanishing point)
+  const vx = W/2, vy = H*0.56;
+  ctx.strokeStyle = '#1c2538'; ctx.lineWidth = 0.8;
+  // horizontal lines receding upward
+  for(let t=0; t<=1; t+=0.14){
+    const y = t * H*0.55;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+  // vertical lines converging to vanishing point at bottom edge of slab
+  for(let xi=-6; xi<=6; xi++){
+    const startX = W/2 + xi*80;
+    ctx.beginPath(); ctx.moveTo(startX, 0); ctx.lineTo(vx + xi*8, vy); ctx.stroke();
+  }
+
+  // ── THE DOORWAY HOLE in the floor — where we fell through ────────────────
+  // A bright-edged rectangular gap, showing the room above
+  const gx = W/2-70, gy = 30, gw = 140, gh = 100;
+  // Room above — slightly warm light
+  ctx.fillStyle = '#1a2438'; ctx.fillRect(gx, gy, gw, gh);
+  // doorframe edges
+  ctx.strokeStyle = '#3a5080'; ctx.lineWidth = 2;
+  ctx.strokeRect(gx, gy, gw, gh);
+  // room floor (the surface we just fell through) — thin bright line at gap bottom
+  ctx.strokeStyle = 'rgba(96,165,250,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(gx, gy+gh); ctx.lineTo(gx+gw, gy+gh); ctx.stroke();
+  // crack/tear at the seam — the actual gap geometry
+  ctx.strokeStyle = 'rgba(248,113,113,0.9)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(gx+gw*0.6, gy+gh);
+  ctx.lineTo(gx+gw*0.65, gy+gh+8);
+  ctx.lineTo(gx+gw*0.58, gy+gh+14);
+  ctx.stroke();
+  // light spilling down from the hole
+  ctx.fillStyle = 'rgba(96,165,250,0.05)';
+  ctx.beginPath();
+  ctx.moveTo(gx, gy+gh); ctx.lineTo(gx-40, H*0.56);
+  ctx.lineTo(gx+gw+40, H*0.56); ctx.lineTo(gx+gw, gy+gh);
+  ctx.closePath(); ctx.fill();
+
+  // ── FLOOR EDGE (the seam line between slab and void) ─────────────────────
+  ctx.strokeStyle = 'rgba(248,113,113,0.4)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, H*0.56); ctx.lineTo(W, H*0.56); ctx.stroke();
+
+  // ── VOID — bottom 44% ────────────────────────────────────────────────────
+  // Pure black — nothing below the map
+  ctx.fillStyle = '#020308'; ctx.fillRect(0, H*0.56, W, H*0.44);
+
+  // Faint depth fog lines in the void
+  ctx.strokeStyle = 'rgba(30,40,60,0.4)'; ctx.lineWidth = 0.5;
+  for(let y = H*0.62; y < H*0.92; y += 18){
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+
+  // ── CHARACTER (FPS arms) ─────────────────────────────────────────────────
+  ctx.fillStyle = '#1a2338';
+  ctx.beginPath(); ctx.moveTo(60,H); ctx.lineTo(155,H*0.68); ctx.lineTo(190,H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#263040'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle = '#1a2338';
+  ctx.beginPath(); ctx.moveTo(W-60,H); ctx.lineTo(W-155,H*0.68); ctx.lineTo(W-190,H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#263040'; ctx.stroke();
+
+  // ── RED VIGNETTE ─────────────────────────────────────────────────────────
+  ctx.strokeStyle='rgba(248,113,113,0.3)'; ctx.lineWidth=16;
+  ctx.strokeRect(0,0,W,H);
+
+  // ── CROSSHAIR ────────────────────────────────────────────────────────────
+  ctx.strokeStyle='rgba(255,255,255,0.25)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(W/2-10,H/2); ctx.lineTo(W/2+10,H/2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W/2,H/2-10); ctx.lineTo(W/2,H/2+10); ctx.stroke();
+
+  // ── ANNOTATIONS ──────────────────────────────────────────────────────────
+  // 1. The hole we fell through
+  annotate(ctx, "gap in floor mesh — fell through here",  gx+gw+8, gy+gh+4,   gx+gw+100, gy+gh-20,   "#f87171");
+  // 2. The floor slab (now above the player)
+  annotate(ctx, "floor surface (now ABOVE player)",       W/2-200, H*0.18,    W/2-95, H*0.18,         "#f87171");
+  // 3. The void
+  annotate(ctx, "void — nothing below the map",           W/2+8,   H*0.76,    W/2+100, H*0.76,        "#60a5fa");
+  // 4. Floor seam line
+  annotate(ctx, "floor/void boundary  y = floor_y − 0.41m", W*0.1, H*0.56+14, W*0.1+8, H*0.56+26,    "#f59e0b");
+}
+
+function drawStuck(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#08090e'; ctx.fillRect(0,0,W,H);
+
+  // Looking at a wall directly ahead — we're trapped in an alcove
+  // Back wall
+  ctx.fillStyle = '#141820';
+  ctx.fillRect(W*0.15, H*0.1, W*0.7, H*0.65);
+  ctx.strokeStyle='#1e2535';ctx.lineWidth=1;
+  // brick texture lines on wall
+  for(let y=H*.1;y<H*.75;y+=22){
+    ctx.beginPath();ctx.moveTo(W*.15,y);ctx.lineTo(W*.85,y);ctx.stroke();
+  }
+  for(let x=W*.15;x<W*.85;x+=48){
+    ctx.beginPath();ctx.moveTo(x,H*.1);ctx.lineTo(x,H*.75);ctx.stroke();
+  }
+
+  // Left wall (close, angled)
+  ctx.fillStyle='#0f1218';
+  ctx.beginPath();
+  ctx.moveTo(0,0);ctx.lineTo(W*.15,H*.1);
+  ctx.lineTo(W*.15,H*.75);ctx.lineTo(0,H);
+  ctx.closePath();ctx.fill();
+
+  // Right wall (close, angled)
+  ctx.fillStyle='#0f1218';
+  ctx.beginPath();
+  ctx.moveTo(W,0);ctx.lineTo(W*.85,H*.1);
+  ctx.lineTo(W*.85,H*.75);ctx.lineTo(W,H);
+  ctx.closePath();ctx.fill();
+
+  // Floor
+  ctx.fillStyle='#0c0e14';
+  ctx.beginPath();
+  ctx.moveTo(0,H);ctx.lineTo(W*.15,H*.75);ctx.lineTo(W*.85,H*.75);ctx.lineTo(W,H);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#1a2030';ctx.lineWidth=1;
+  // floor tiles
+  for(let i=1;i<6;i++){
+    ctx.beginPath();
+    ctx.moveTo(W*.15+i*(W*.7/6), H*.75);
+    ctx.lineTo(i*(W/6), H);
+    ctx.stroke();
+  }
+
+  // Ceiling
+  ctx.fillStyle='#0c0e14';
+  ctx.beginPath();
+  ctx.moveTo(0,0);ctx.lineTo(W*.15,H*.1);ctx.lineTo(W*.85,H*.1);ctx.lineTo(W,0);
+  ctx.closePath();ctx.fill();
+
+  // Entry gap behind us — glow suggesting exit we can't reach
+  ctx.fillStyle='rgba(245,158,11,0.06)';
+  ctx.fillRect(0,0,W*.06,H);
+  ctx.fillRect(W*.94,0,W*.06,H);
+
+  // Amber stuck vignette
+  ctx.strokeStyle='rgba(245,158,11,0.2)';ctx.lineWidth=14;
+  ctx.strokeRect(0,0,W,H);
+
+  // Crosshair
+  ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(W/2-12,H/2);ctx.lineTo(W/2+12,H/2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W/2,H/2-12);ctx.lineTo(W/2,H/2+12);ctx.stroke();
+
+  // Character arms
+  ctx.fillStyle='#1c2438';
+  ctx.beginPath();ctx.moveTo(100,H);ctx.lineTo(185,H*.68);ctx.lineTo(210,H);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1c2438';
+  ctx.beginPath();ctx.moveTo(W-100,H);ctx.lineTo(W-185,H*.68);ctx.lineTo(W-210,H);ctx.closePath();ctx.fill();
+
+  // ── Annotations ──
+  annotate(ctx, "wall — no exit ahead",       W/2+8,   H*0.38,  500, 68,  "#f59e0b");
+  annotate(ctx, "entry gap (behind us)",      W*.06+8, H*0.50,  80,  130, "#f59e0b");
+  annotate(ctx, "velocity = 0 — we are stuck",W*.2,    H*0.82,  160, 213, "#f87171");
+}
+
+function drawOOB(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#04050a'; ctx.fillRect(0,0,W,H);
+
+  // LEFT half: edge of the level, last wall
+  // Sky / level interior on left
+  ctx.fillStyle='#0a0d18'; ctx.fillRect(0,0,W*.5,H);
+  // Floor
+  ctx.fillStyle='#111520'; ctx.fillRect(0,H*.6,W*.5,H*.4);
+  // Wall we just passed through (left side, behind us, partial)
+  ctx.fillStyle='#141824';
+  ctx.fillRect(W*.4,0,W*.1,H*.6);
+  ctx.strokeStyle='#1e2535';ctx.lineWidth=1;
+  for(let y=0;y<H*.6;y+=24){
+    ctx.beginPath();ctx.moveTo(W*.4,y);ctx.lineTo(W*.5,y);ctx.stroke();
+  }
+  // Wall end edge — highlighted in blue (OOB boundary)
+  ctx.strokeStyle='rgba(96,165,250,0.6)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(W*.5,0);ctx.lineTo(W*.5,H*.6);ctx.stroke();
+
+  // RIGHT half: void / unloaded space
+  ctx.fillStyle='#02030608'; ctx.fillRect(W*.5,0,W*.5,H);
+  // Some faint unrendered geometry placeholder (wireframe ghosts)
+  ctx.strokeStyle='rgba(96,165,250,0.08)';ctx.lineWidth=.8;
+  ctx.strokeRect(W*.56, H*.15, 80, 60);
+  ctx.strokeRect(W*.7, H*.25, 50, 40);
+  ctx.beginPath();ctx.moveTo(W*.56,H*.15);ctx.lineTo(W*.7,H*.25);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W*.56+80,H*.15);ctx.lineTo(W*.7+50,H*.25);ctx.stroke();
+  // void floor hint
+  ctx.strokeStyle='rgba(96,165,250,0.05)';
+  for(let x=W*.5;x<W;x+=40){
+    ctx.beginPath();ctx.moveTo(x,H*.6);ctx.lineTo(x+20,H);ctx.stroke();
+  }
+
+  // blue OOB vignette on right side
+  ctx.fillStyle='rgba(96,165,250,0.04)';ctx.fillRect(W*.5,0,W*.5,H);
+  ctx.strokeStyle='rgba(96,165,250,0.22)';ctx.lineWidth=14;
+  ctx.strokeRect(0,0,W,H);
+
+  // Crosshair
+  ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(W/2-12,H/2);ctx.lineTo(W/2+12,H/2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W/2,H/2-12);ctx.lineTo(W/2,H/2+12);ctx.stroke();
+
+  // Character arms
+  ctx.fillStyle='#1a2030';
+  ctx.beginPath();ctx.moveTo(90,H);ctx.lineTo(175,H*.65);ctx.lineTo(210,H);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1a2030';
+  ctx.beginPath();ctx.moveTo(W-90,H);ctx.lineTo(W-175,H*.65);ctx.lineTo(W-210,H);ctx.closePath();ctx.fill();
+
+  // ── Annotations ──
+  annotate(ctx, "level boundary (x_max = 500)", W*.5+8, H*0.30, W*.5+12, 78,  "#60a5fa");
+  annotate(ctx, "inside level",                 W*.3,   H*0.25,  240,    65,  "#22d3a0");
+  annotate(ctx, "void — unloaded geometry",     W*.65,  H*0.55,  W*.65+4, 142, "#60a5fa");
+}
+
+// Draw all three on load
+window.addEventListener('load', () => {
+  drawClip(document.getElementById('cv-clip'));
+  drawStuck(document.getElementById('cv-stuck'));
+  drawOOB(document.getElementById('cv-oob'));
+});
+
+function showTab(key, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-' + key).classList.add('active');
+}
+</script>
+</body>
+</html>
